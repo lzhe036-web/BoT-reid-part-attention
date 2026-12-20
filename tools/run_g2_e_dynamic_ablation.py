@@ -25,6 +25,7 @@ from modeling import build_model
 from tools.analyze_dynamic_gating import _state_dict
 from tools.g2e_ablation_features import extract_components, three_mode_descriptors, verify_original_forward
 from tools.g2e_ablation_evidence import verify_run
+from tools.g2e_ablation_seed42 import verify_formal42
 from utils.reid_metric import R1_mAP
 from utils.reproducibility import seed_everything
 
@@ -96,7 +97,7 @@ def main():
     code_sha = git('rev-parse', 'HEAD')
     if git('merge-base', BASELINE, code_sha) != BASELINE:
         raise ValueError('Experiment code is not descended from required baseline')
-    evidence = verify_run(args.run_dir, args.seed)
+    evidence = verify_run(args.run_dir, args.seed) if args.seed == 123 else verify_formal42(args.run_dir)
     cfg = evidence['cfg']
     if cfg.TEST.RE_RANKING != 'no':
         raise ValueError('Only the original no-reranking evaluation protocol is supported')
@@ -113,6 +114,7 @@ def main():
     tests = subprocess.run([sys.executable, '-B', '-m', 'unittest',
                             'tests.test_g2e_ablation_features',
                             'tests.test_g2e_ablation_evidence',
+                            'tests.test_g2e_ablation_seed42',
                             'tests.test_g2e_ablation_runner',
                             'tests.test_package_g2_e_dynamic_ablation', '-v'],
                            cwd=str(ROOT), env=test_env, stdout=subprocess.PIPE,
@@ -178,8 +180,13 @@ def main():
             position += len(images)
     if position != len(eval_meta) or equivalent is None:
         raise ValueError('Evaluation sample count mismatch')
-    shutil.copy2(run / 'config.yml', out / 'config_source.yml')
-    shutil.copy2(run / 'output' / 'config_resolved.yml', out / 'config_resolved.yml')
+    if args.seed == 123:
+        source_cfg, resolved_cfg = run / 'config.yml', run / 'output' / 'config_resolved.yml'
+    else:
+        package = run / 'g2_e_alpha0p3_delivery_20260908T115833Z-71944'
+        source_cfg, resolved_cfg = package / 'config_source.yml', package / 'config_resolved.yml'
+    shutil.copy2(source_cfg, out / 'config_source.yml')
+    shutil.copy2(resolved_cfg, out / 'config_resolved.yml')
     (out / 'code_diff.patch').write_text(git('diff', BASELINE, code_sha), encoding='utf-8')
     report = {'identity_verified': True, 'dynamic_equivalence': True,
               'same_eval_samples': True, 'full_evaluation': not args.smoke,

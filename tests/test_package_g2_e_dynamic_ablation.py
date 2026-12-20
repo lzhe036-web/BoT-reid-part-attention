@@ -101,6 +101,39 @@ class PackagingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "validation flags"):
             pkg.validate(self.result)
 
+    def test_seed42_requires_historical_identity_and_reference(self):
+        self.manifest.update({
+            "seed": 42,
+            "training_code_sha": pkg.SEED42_TRAINING_SHA,
+            "reference_metrics": {"rank1_percent": 94.95249390602112,
+                                  "map_percent": 87.81679071397187},
+        })
+        metrics = self.result / "retrieval_metrics.csv"
+        metrics.write_text(
+            "mode,rank1_percent,rank5_percent,rank10_percent,map_percent\n"
+            "dynamic,94.95249390602112,98,99,87.81679071397187\n"
+            "fixed_mean,94,98,99,87\n"
+            "equal,93,98,99,86\n", encoding="utf-8")
+        self.save_manifest()
+        with patch.object(pkg, "SEED42_SHA", self.checkpoint_sha):
+            pkg.validate(self.result)
+            for key, value in (("selected_epoch", 80), ("training_code_sha", "f" * 40)):
+                original = self.manifest[key]
+                self.manifest[key] = value
+                self.save_manifest()
+                with self.assertRaisesRegex(ValueError, "seed=42 checkpoint or training identity"):
+                    pkg.validate(self.result)
+                self.manifest[key] = original
+            self.manifest["reference_metrics"]["map_percent"] = 87.0
+            metrics.write_text(metrics.read_text().replace("87.81679071397187", "87.0"), encoding="utf-8")
+            self.save_manifest()
+            with self.assertRaisesRegex(ValueError, "seed=42 historical reference"):
+                pkg.validate(self.result)
+        self.manifest["reference_metrics"]["map_percent"] = 87.81679071397187
+        self.save_manifest()
+        with self.assertRaisesRegex(ValueError, "seed=42 checkpoint or training identity"):
+            pkg.validate(self.result)
+
 
 if __name__ == "__main__":
     unittest.main()

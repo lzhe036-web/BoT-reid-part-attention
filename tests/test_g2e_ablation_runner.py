@@ -53,13 +53,17 @@ class RunnerIntegrationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'PYTHONHASHSEED'):
                 runner.main()
 
-    def execute(self, smoke, reference=90.0):
+    def execute(self, smoke, reference=90.0, seed=123):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             run = root / 'run'
             (run / 'output').mkdir(parents=True)
             (run / 'config.yml').write_text('source', encoding='utf-8')
             (run / 'output' / 'config_resolved.yml').write_text('resolved', encoding='utf-8')
+            formal = run / 'g2_e_alpha0p3_delivery_20260908T115833Z-71944'
+            formal.mkdir()
+            (formal / 'config_source.yml').write_text('source42', encoding='utf-8')
+            (formal / 'config_resolved.yml').write_text('resolved42', encoding='utf-8')
             data = root / 'data'
             data.mkdir()
             entries = [(str(data / ('image%d.jpg' % i)), i, 0) for i in range(8)]
@@ -84,12 +88,13 @@ class RunnerIntegrationTest(unittest.TestCase):
                     return 'diff --git a/test b/test\n'
                 return 'b' * 40
             output = root / 'new-result'
-            argv = ['runner', '--run-dir', str(run), '--seed', '123', '--device', 'cpu',
+            argv = ['runner', '--run-dir', str(run), '--seed', str(seed), '--device', 'cpu',
                     '--output-dir', str(output)] + (['--smoke'] if smoke else [])
-            with patch.dict(runner.os.environ, {'PYTHONHASHSEED': '123'}), \
+            with patch.dict(runner.os.environ, {'PYTHONHASHSEED': str(seed)}), \
                  patch.object(sys, 'argv', argv), patch.object(runner, 'git', side_effect=fake_git), \
                  patch.object(runner, 'EXPECTED_COUNTS', (4, 2, 2)), \
                  patch.object(runner, 'verify_run', return_value=evidence), \
+                 patch.object(runner, 'verify_formal42', return_value=evidence), \
                  patch.object(runner, 'build_transforms', return_value=None), \
                  patch.object(runner, 'init_dataset', return_value=ds), \
                  patch.object(runner, 'build_model', return_value=model), \
@@ -108,6 +113,8 @@ class RunnerIntegrationTest(unittest.TestCase):
                     status = json.loads((output / 'status.json').read_text())['status']
                     self.assertEqual(status, 'smoke_only' if smoke else 'complete')
                     self.assertEqual((output / 'retrieval_metrics.csv').exists(), not smoke)
+                    if seed == 42:
+                        self.assertEqual((output / 'config_source.yml').read_text(), 'source42')
 
     def test_smoke_is_not_formal(self):
         self.execute(True)
@@ -117,6 +124,9 @@ class RunnerIntegrationTest(unittest.TestCase):
 
     def test_baseline_mismatch_cannot_be_complete(self):
         self.execute(False, 91.0)
+
+    def test_seed42_formal_layout_and_run(self):
+        self.execute(False, seed=42)
 
 
 if __name__ == '__main__':

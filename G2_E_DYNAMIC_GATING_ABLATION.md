@@ -33,7 +33,7 @@ SMOKE="/root/autodl-tmp/analysis_outputs/g2_e_ablation_seed123_smoke_${STAMP}"
 OUT="/root/autodl-tmp/analysis_outputs/g2_e_ablation_seed123_${STAMP}"
 ARCHIVE="/root/autodl-tmp/exports/g2_e_ablation_seed123_${STAMP}.tar.gz"
 
-python -B -m unittest tests.test_g2e_ablation_features tests.test_g2e_ablation_evidence tests.test_g2e_ablation_runner tests.test_package_g2_e_dynamic_ablation -v
+python -B -m unittest tests.test_g2e_ablation_features tests.test_g2e_ablation_evidence tests.test_g2e_ablation_seed42 tests.test_g2e_ablation_runner tests.test_package_g2_e_dynamic_ablation -v
 python -B tools/run_g2_e_dynamic_ablation.py --run-dir "$RUN" --seed 123 --output-dir "$SMOKE" --device cuda --smoke
 ```
 
@@ -51,9 +51,15 @@ cd /root/autodl-tmp/exports
 sha256sum -c "$(basename "$ARCHIVE").sha256"
 ```
 
-The `--run-dir` verifier currently requires the multiseed evidence schema. The
-historical seed-42 output uses a different record layout, so it must not be
-treated as supported or evaluated until an equally strong verifier for that
-evidence has been implemented and validated. No checkpoint is included in an
-export archive. A new output path is mandatory on retry; incomplete results are
-retained for diagnosis and the packager rejects them.
+For seed 42 use the original formal result layout and set `PYTHONHASHSEED=42`.
+The expected run directory is
+`/root/autodl-tmp/experiments/BoT/c2_l03_mgdg_g2_e_static_dynamic_alpha0p3_tau0p5_seed42_market1501`.
+It must contain the original `validation_history.jsonl`, selected checkpoint,
+and `g2_e_alpha0p3_delivery_20260908T115833Z-71944` evidence directory. Exact
+file hashes, original output paths, the seed chain, code and selection rule are
+all checked; an incomplete or different record is rejected. Run the same smoke,
+formal and package commands, changing `--seed 123` to `--seed 42` and using new,
+independent output and archive paths. Do not train or load another checkpoint.
+
+No checkpoint is included in an export archive. A new output path is mandatory
+on retry; incomplete results are retained for diagnosis and rejected by packager.

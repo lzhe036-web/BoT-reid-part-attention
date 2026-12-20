@@ -16,6 +16,8 @@ import tarfile
 
 BASE = "63761021a40693694f037d850066deb2237a5c41"
 SEED123_SHA = "cefa60cd3cd0b336ee9e77ed1d683c0339ec0969928f9fb9b17ef8fb76eb4f96"
+SEED42_SHA = "74f8bdd1197a41c890f04c160527c9656343ad72167d6661696df43a802f7c1e"
+SEED42_TRAINING_SHA = "dbdcdf524137b93d0cdbe6216d6851953308c23f"
 REQUIRED = ("README.md", "retrieval_metrics.csv", "fixed_mean_weights.csv",
             "calibration_per_sample.tsv", "run_manifest.json", "config_source.yml",
             "config_resolved.yml", "validation_report.json", "code_diff.patch",
@@ -77,6 +79,9 @@ def validate(directory):
         raise ValueError("Checkpoint SHA256 mismatch")
     if seed == 123 and (sha != SEED123_SHA or manifest.get("selected_epoch") != 120):
         raise ValueError("seed=123 checkpoint identity mismatch")
+    if seed == 42 and (sha != SEED42_SHA or manifest.get("selected_epoch") != 120 or
+                       manifest.get("training_code_sha") != SEED42_TRAINING_SHA):
+        raise ValueError("seed=42 checkpoint or training identity mismatch")
     tolerance = number(manifest.get("dynamic_tolerance_pp"), "dynamic tolerance")
     if tolerance <= 0 or tolerance > 0.01:
         raise ValueError("Dynamic tolerance must be > 0 and <= 0.01 percentage points")
@@ -98,6 +103,9 @@ def validate(directory):
     if seed == 123 and (abs(number(ref["rank1_percent"], "reference rank1") - 94.62589025497437) > 1e-9 or
                         abs(number(ref["map_percent"], "reference mAP") - 87.5462583934686) > 1e-9):
         raise ValueError("seed=123 historical reference mismatch")
+    if seed == 42 and (abs(number(ref["rank1_percent"], "reference rank1") - 94.95249390602112) > 1e-9 or
+                       abs(number(ref["map_percent"], "reference mAP") - 87.81679071397187) > 1e-9):
+        raise ValueError("seed=42 historical reference mismatch")
     calib = rows(directory / "calibration_per_sample.tsv", "\t")
     if not calib or manifest.get("calibration_sample_count") != len(calib):
         raise ValueError("Calibration count mismatch or empty samples")
