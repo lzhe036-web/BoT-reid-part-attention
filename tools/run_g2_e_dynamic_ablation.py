@@ -89,6 +89,8 @@ def main():
     args = p.parse_args()
     if args.workers < 0 or (args.batch_size is not None and args.batch_size <= 0):
         raise ValueError('workers and batch size must be nonnegative/positive')
+    if os.environ.get('PYTHONHASHSEED') != str(args.seed):
+        raise ValueError('Set PYTHONHASHSEED to the requested seed before starting Python')
     if not args.smoke and git('status', '--porcelain', '--untracked-files=all'):
         raise ValueError('Official run requires a clean committed experiment worktree')
     code_sha = git('rev-parse', 'HEAD')

@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,12 @@ class FakeMetric:
 
 
 class RunnerIntegrationTest(unittest.TestCase):
+    def test_wrong_python_hash_seed_fails_before_run(self):
+        argv = ['runner', '--run-dir', 'unused', '--seed', '123', '--output-dir', 'unused']
+        with patch.dict(os.environ, {'PYTHONHASHSEED': '42'}), patch.object(sys, 'argv', argv):
+            with self.assertRaisesRegex(ValueError, 'PYTHONHASHSEED'):
+                runner.main()
+
     def execute(self, smoke, reference=90.0):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -79,7 +86,8 @@ class RunnerIntegrationTest(unittest.TestCase):
             output = root / 'new-result'
             argv = ['runner', '--run-dir', str(run), '--seed', '123', '--device', 'cpu',
                     '--output-dir', str(output)] + (['--smoke'] if smoke else [])
-            with patch.object(sys, 'argv', argv), patch.object(runner, 'git', side_effect=fake_git), \
+            with patch.dict(runner.os.environ, {'PYTHONHASHSEED': '123'}), \
+                 patch.object(sys, 'argv', argv), patch.object(runner, 'git', side_effect=fake_git), \
                  patch.object(runner, 'EXPECTED_COUNTS', (4, 2, 2)), \
                  patch.object(runner, 'verify_run', return_value=evidence), \
                  patch.object(runner, 'build_transforms', return_value=None), \

@@ -26,7 +26,7 @@ calibration and inference only; it intentionally does not produce metrics.
 
 ```bash
 cd /root/autodl-tmp/BoT-reid-g2-e-dynamic-gating-ablation
-export OMP_NUM_THREADS=8 PYTHONDONTWRITEBYTECODE=1
+export OMP_NUM_THREADS=8 PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=123
 RUN=/root/autodl-tmp/experiments/BoT/market1501_multiseed8_20261211_191854/G2-E_seed123
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 SMOKE="/root/autodl-tmp/analysis_outputs/g2_e_ablation_seed123_smoke_${STAMP}"
